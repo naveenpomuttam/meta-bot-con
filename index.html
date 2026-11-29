@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Robot Controller</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; text-align: center; margin: 0; padding: 16px; }
+    .card { background: #1e293b; border-radius: 14px; padding: 16px; margin: 14px auto; max-width: 440px; box-shadow: 0 6px 20px rgba(0,0,0,0.25); }
+    .stats { display: flex; justify-content: space-around; margin-top: 10px; font-size: 18px; }
+    .val { font-size: 22px; font-weight: bold; color: #38bdf8; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+    button { padding: 16px; font-size: 16px; font-weight: 600; border: none; border-radius: 10px; background: #10b981; color: #fff; cursor: pointer; }
+    button:active { transform: scale(0.97); opacity: 0.85; }
+    .stop { background: #ef4444; }
+    .empty { visibility: hidden; }
+    .badge { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; background: #334155; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h2>Robot App Controller</h2>
+  <div class="badge" id="connStatus">Connecting to Firebase...</div>
+
+  <div class="card">
+    <div><b>Sensors Live</b></div>
+    <div class="stats">
+      <div>Temp<br><span class="val" id="temp">--</span> °C</div>
+      <div>Gas<br><span class="val" id="gas">--</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div><b>Motor Control</b> (<span id="activeCmd">STOP</span>)</div>
+    <div class="grid">
+      <div class="empty"></div>
+      <button onclick="setCmd('FORWARD')">Forward</button>
+      <div class="empty"></div>
+      <button onclick="setCmd('LEFT')">Left</button>
+      <button class="stop" onclick="setCmd('STOP')">Stop</button>
+      <button onclick="setCmd('RIGHT')">Right</button>
+      <div class="empty"></div>
+      <button onclick="setCmd('BACKWARD')">Backward</button>
+      <div class="empty"></div>
+    </div>
+  </div>
+
+  <script>
+    const DB_URL = "meta-bot-5f904-default-rtdb.firebaseio.com";
+
+    async function setCmd(cmd) {
+      document.getElementById("activeCmd").innerText = cmd;
+      try {
+        await fetch(`${DB_URL}/robot/command.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cmd)
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function loadSensors() {
+      try {
+        const res = await fetch(`${DB_URL}/robot/sensors.json`);
+        if (!res.ok) throw new Error("Network error");
+        const data = await res.json();
+        document.getElementById("connStatus").innerText = "Firebase Connected";
+        if (data) {
+          document.getElementById("temp").innerText = data.temp ?? "--";
+          document.getElementById("gas").innerText = data.gas ?? "--";
+          if (data.status) document.getElementById("activeCmd").innerText = data.status;
+        }
+      } catch (e) {
+        document.getElementById("connStatus").innerText = "Offline / Check DB URL";
+      }
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+
+    setInterval(loadSensors, 1500);
+    loadSensors();
+  </script>
+</body>
+</html>
